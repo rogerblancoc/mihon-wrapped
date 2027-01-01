@@ -338,6 +338,9 @@ async function load(file) {
   if (!reads.length) return fail('This backup has no reading history. Create a new one with chapters and history ticked.');
   open(reads);
 }
+// Without a type, Android browsers ask for the camera and microphone before opening the file picker.
+// Android doesn't know .tachibk, so it reports these files as generic data. Other systems may grey them out, so leave those alone.
+if (/Android/.test(navigator.userAgent)) $('file').accept = 'application/octet-stream,application/gzip,application/x-gzip';
 $('file').onchange = e => { load(e.target.files[0]); e.target.value = ''; };
 $('demo').onclick = () => open(demoReads());
 $('again').onclick = () => { READS = []; COVERS = new Map(); $('recap').replaceChildren(); $('tip').hidden = true; $('out').hidden = true; $('start').hidden = false; };
