@@ -20,3 +20,5 @@ Mihon keeps only the last time each chapter was opened. Rereads therefore count 
 ## Licence
 
 GPL-3.0. Unofficial, and not affiliated with the Mihon project.
+
+Colours follow Mihon's default theme. The embedded Roboto font is under the SIL Open Font License, in `OFL-Roboto.txt`.
