@@ -35,4 +35,7 @@ assert.equal(s.months[2].n, 3);
 assert.equal(s.clock[23].n, 1);
 assert.equal((await load(len(1, int(1, 2), len(3, 'No history')))).length, 0);
 assert.throws(() => parseBackup(new TextEncoder().encode('not a backup')));
+const covered = async link => (await load(len(1, int(1, 2), len(3, 'C'), len(9, link), len(104, len(1, 'c'), int(2, at(2026, 1, 1))))))[0].cover;
+assert.equal(await covered('https://example.com/a.webp'), 'https://example.com/a.webp');
+for (const bad of ['http://10.0.0.1/a.webp', 'javascript:alert(1)', 'https://', '']) assert.equal(await covered(bad), '');
 console.log('ok');

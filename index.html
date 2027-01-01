@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<!-- connect-src 'none': the browser itself stops this page from sending data anywhere. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<!-- The browser itself stops this page from connecting to other sites. Covers, if asked for, load in cover.html, which has its own policy. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; frame-src 'self' file:; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="description" content="Turn a Mihon backup into a yearly reading recap, entirely in your browser.">
 <title>Mihon wrapped</title>
 <style>
 /* Colours are Mihon's default theme: the light scheme, and the dark scheme with pure black on. */
-:root{color-scheme:light dark;--bg:#fefbff;--ink:#1b1b1f;--mute:#44464f;--line:#c5c6d0;--card:#f3edf7;--pill:#e5dfea;--track:#e1dbe6;--pri:#0058ca;--on-pri:#fff;--box:#d9e2ff;--on-box:#001945;--pop:#303034;--on-pop:#f2f0f4;--err:#ba1a1a}
-@media(prefers-color-scheme:dark){:root{--bg:#000;--ink:#fff;--mute:#c5c6d0;--line:#44464f;--card:#0c0c0c;--pill:#1b1b1b;--track:#232326;--pri:#b0c6ff;--on-pri:#002d6e;--box:#00429b;--on-box:#d9e2ff;--pop:#e3e2e6;--on-pop:#1b1b1f;--err:#ffb4ab}}
+:root{color-scheme:light dark;--bg:#fefbff;--ink:#1b1b1f;--mute:#44464f;--line:#c5c6d0;--card:#f3edf7;--pill:#e5dfea;--track:#e1dbe6;--pri:#0058ca;--on-pri:#fff;--box:#d9e2ff;--on-box:#001945;--pop:#303034;--on-pop:#f2f0f4;--err:#ba1a1a;--ter:#006e1b;--on-ter:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#000;--ink:#fff;--mute:#c5c6d0;--line:#44464f;--card:#0c0c0c;--pill:#1b1b1b;--track:#232326;--pri:#b0c6ff;--on-pri:#002d6e;--box:#00429b;--on-box:#d9e2ff;--pop:#e3e2e6;--on-pop:#1b1b1f;--err:#ffb4ab;--ter:#7adc77;--on-ter:#003909}}
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Roboto,system-ui,sans-serif}
 main{max-width:840px;margin:auto;padding:8px 16px 40px}
@@ -61,6 +61,17 @@ fieldset{border:0;margin:0;padding:0;min-width:0}.opt label{position:relative;cu
 .c:hover i,.r:hover i{opacity:.75}
 .item{display:flex;align-items:center;gap:16px;padding:8px 0}.item>div{flex:1;min-width:0;overflow-wrap:anywhere}
 .badge{background:var(--pri);color:var(--on-pri);border-radius:4px;padding:1px 6px;font-size:12px;line-height:20px;font-weight:500;white-space:nowrap}
+.headrow{display:flex;align-items:center;gap:12px}.headrow>div{flex:1}.headrow button{margin-right:-16px;padding:10px 16px;white-space:nowrap}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:12px}
+.cover{position:relative;aspect-ratio:2/3;border-radius:8px;overflow:hidden;background:var(--card);border:1px solid var(--pill)}
+.cover iframe{position:absolute;inset:0;width:100%;height:100%;border:0;opacity:0;pointer-events:none;color-scheme:normal}
+.cover .name{position:absolute;inset:auto 0 0;padding:40px 10px 10px;font-size:14px;line-height:20px;font-weight:500;overflow-wrap:anywhere}
+.cover .name span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.cover.on iframe{opacity:1}.cover.on .name{color:#fff;background:linear-gradient(transparent,#000d)}
+.badges{position:absolute;top:8px;left:8px;display:flex;border-radius:4px;overflow:hidden}.badges .badge{border-radius:0}.badge.ter{background:var(--ter);color:var(--on-ter)}
+dialog{width:min(400px,calc(100vw - 32px));border:0;border-radius:28px;padding:24px;background:var(--card);color:var(--mute);font-size:14px;line-height:20px}
+dialog::backdrop{background:#0009}dialog h2{font-size:24px;line-height:32px;font-weight:400;color:var(--ink);margin-bottom:12px}
+dialog ul{margin:12px 0;padding-left:20px;color:var(--ink);overflow-wrap:anywhere}dialog .end{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}
 .scroll{overflow-x:auto}.scroll svg{margin:auto}svg text{font-size:11px;fill:var(--mute)}
 .l0{fill:var(--track);background:var(--track)}.l1{--p:36%}.l2{--p:56%}.l3{--p:78%}.l4{--p:100%}
 .l1,.l2,.l3,.l4{fill:color-mix(in oklab,var(--pri) var(--p),var(--card));background:color-mix(in oklab,var(--pri) var(--p),var(--card))}
@@ -106,6 +117,13 @@ footer{margin-top:32px;text-align:center}
 </div>
 <footer class="m">Unofficial. Not affiliated with the Mihon project.</footer>
 </main>
+<dialog id="ask" aria-labelledby="ask-title">
+  <h2 id="ask-title">Load covers?</h2>
+  <p>Your backup has links to covers, not the images. Your browser would load the covers in Top series from:</p>
+  <ul id="hosts"></ul>
+  <p>Those sites will see your IP address and which covers you load, which hints at what you read. Nothing else from your backup is sent.</p>
+  <div class="end"><button id="ask-no">Cancel</button><button id="ask-yes" class="pick">Load covers</button></div>
+</dialog>
 <div id="tip" hidden></div>
 
 <script id="core">
@@ -157,10 +175,11 @@ function parseBackup(bytes) {
     const m = decode(x), title = str(m, 3) || 'Untitled', chapters = {};
     for (const y of m[16] || []) { const c = decode(y); chapters[str(c, 1)] = { name: str(c, 2), read: int(c, 4) === 1 }; }
     const genres = [...new Set((m[7] || []).map(g => utf.decode(g).trim()).filter(Boolean))];
+    const link = str(m, 9), cover = /^https:\/\//i.test(link) && URL.canParse(link) ? link : '';
     const source = sources[String(m[1]?.[0] ?? 0n)] || 'Unknown source';
     for (const y of m[104] || []) {
       const h = decode(y), t = int(h, 2), c = chapters[str(h, 1)];
-      if (t > 0) reads.push({ t, h: Math.max(0, int(h, 3)) / 3.6e6, title, genres, source, chapter: c?.name || '', done: !!c?.read });
+      if (t > 0) reads.push({ t, h: Math.max(0, int(h, 3)) / 3.6e6, title, genres, source, cover, chapter: c?.name || '', done: !!c?.read });
     }
   }
   return reads.sort((a, b) => a.t - b.t);
@@ -246,6 +265,17 @@ function rows(items, total) {
   const max = total || Math.max(...items.map(i => i.v)) || 1;
   return el('div', {}, items.map(i => el('div', { class: 'r', 'data-t': i.tip }, el('span', { class: 'n' }, i.label), el('span', { class: 's' }, i.text), el('div', { class: total ? 't share' : 't' }, el('i', { style: `width:${i.v / max * 100}%` })))));
 }
+function coverGrid(items) {
+  return el('div', { class: 'grid' }, items.map(i => el('div', { class: 'cover', 'data-t': i.tip },
+    i.cover ? el('iframe', { src: 'cover.html#' + encodeURIComponent(i.cover), sandbox: 'allow-scripts', tabindex: -1, 'aria-hidden': 'true' }) : null,
+    el('div', { class: 'badges' }, i.h ? el('span', { class: 'badge ter' }, hrs(i.h)) : null, el('span', { class: 'badge' }, `${num(i.n)} ch`)),
+    el('div', { class: 'name' }, el('span', {}, i.label)))));
+}
+function topSeries(list, sub) {
+  const body = COVERS.on ? coverGrid(list) : el('div', { class: 'card' }, rows(list)), toggle = el('button', {}, COVERS.on ? 'Hide covers' : 'Show covers');
+  toggle.onclick = () => { if (COVERS.on || COVERS.agreed) { COVERS.on = !COVERS.on; render(); } else $('ask').showModal(); };
+  return el('section', {}, el('div', { class: 'head headrow' }, el('div', {}, el('h2', {}, 'Top series'), el('p', { class: 'm' }, sub), el('p', { class: 'm', id: 'missing', role: 'status' })), COVERS.links.size ? toggle : null), body);
+}
 function cols(items) {
   const max = Math.max(...items.map(i => i.v)) || 1, top = items.findIndex(i => i.v === max);
   return el('div', { class: 'cols' }, items.map((i, k) => el('div', { class: 'c', 'data-t': i.tip }, el('span', { class: 'v' }, k === top ? i.text : ''), el('i', { style: `height:${i.v / max * 128}px` }), el('span', { class: 'x' }, i.label))));
@@ -281,7 +311,7 @@ function render() {
       tile('Days with reading', num(s.days.size), was(p => num(p.days))),
       tile('Longest streak', `${s.streak.len} day${s.streak.len === 1 ? '' : 's'}`, s.streak.len > 1 ? `${dayLabel(s.streak.from)} to ${dayLabel(s.streak.to)}` : dayLabel(s.streak.from)),
       tile('Busiest weekday', WEEKDAYS[wd.k], chap(wd.n))),
-    section('Top series', by === 'h' ? 'By time spent reading' : 'By chapters read', rows(ranked.slice(0, 10).map(e => ({ label: e.k, v: val(e), text: s.h ? `${hrs(e.h)} · ${e.n} ch` : chap(e.n), tip: `${e.k}: ${both(e)}` })))),
+    topSeries(ranked.slice(0, 10).map(e => ({ label: e.k, n: e.n, h: e.h, cover: COVERS.links.get(e.k), v: val(e), text: s.h ? `${hrs(e.h)} · ${e.n} ch` : chap(e.n), tip: `${e.k}: ${both(e)}` })), by === 'h' ? 'By time spent reading' : 'By chapters read'),
     section(`${MONTHS[month.k]} was your biggest month`, unit + ' each month', cols(s.months.map(e => ({ label: MONTHS[e.k].slice(0, 3), v: val(e), text: text(e), tip: `${MONTHS[e.k]}: ${both(e)}` })))),
     section('Day by day', 'Chapters read each day', ...calendar(s)),
     section('Biggest binges', '', s.binges.map(b => item(b.title, dayLabel(b.d), chap(b.n)))),
@@ -294,10 +324,12 @@ function render() {
   ].filter(Boolean));
 }
 
-let READS = [];
+let READS = [], COVERS = { on: false, agreed: false, links: new Map() }; // covers: series title -> link
 const picked = name => document.querySelector(`input[name=${name}]:checked`).value;
 function open(reads) {
   READS = reads;
+  COVERS = { on: false, agreed: false, links: new Map(reads.filter(r => r.cover).map(r => [r.title, r.cover])) };
+  $('hosts').replaceChildren(...[...new Set([...COVERS.links.values()].map(u => new URL(u).host))].sort().map(h => el('li', {}, h)));
   const years = [...new Set(reads.map(yearOf))].sort((a, b) => b - a), now = new Date();
   // Early in a new year, people want the one that just ended.
   const pick = now.getMonth() < 2 && years.includes(now.getFullYear() - 1) ? now.getFullYear() - 1 : years[0];
@@ -317,7 +349,14 @@ async function load(file) {
 }
 $('file').onchange = e => { load(e.target.files[0]); e.target.value = ''; };
 $('demo').onclick = () => open(demoReads());
-$('again').onclick = () => { READS = []; $('recap').replaceChildren(); $('tip').hidden = true; $('out').hidden = true; $('start').hidden = false; };
+$('again').onclick = () => { READS = []; COVERS.links = new Map(); $('hosts').replaceChildren(); $('recap').replaceChildren(); $('tip').hidden = true; $('out').hidden = true; $('start').hidden = false; };
+$('ask-no').onclick = () => $('ask').close();
+$('ask-yes').onclick = () => { $('ask').close(); COVERS.on = COVERS.agreed = true; render(); };
+addEventListener('message', e => {
+  const frame = [...document.querySelectorAll('.cover iframe')].find(f => f.contentWindow === e.source); if (!frame) return;
+  if (e.data === 'cover-loaded') frame.parentNode.classList.add('on');
+  if (e.data === 'cover-failed') { frame.remove(); const n = document.querySelectorAll('.cover').length - document.querySelectorAll('.cover iframe').length; $('missing').textContent = `${n} cover${n === 1 ? '' : 's'} not available`; }
+});
 $('year').onchange = $('by').onchange = render;
 addEventListener('dragover', e => { e.preventDefault(); $('drop').classList.add('over'); });
 addEventListener('dragleave', e => { if (!e.relatedTarget) $('drop').classList.remove('over'); });

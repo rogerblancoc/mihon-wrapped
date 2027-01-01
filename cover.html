@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- Shows one cover inside index.html. Only this page may load images from other sites, and all it gets is the cover's link. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Cover</title>
+<style>body{margin:0}img{display:block;width:100vw;height:100vh;object-fit:cover}</style>
+</head>
+<body>
+<script>
+const img = new Image(), tell = ok => parent.postMessage(ok ? 'cover-loaded' : 'cover-failed', '*');
+img.alt = '';
+img.onload = () => { document.body.append(img); tell(true); };
+img.onerror = () => tell(false);
+img.src = decodeURIComponent(location.hash.slice(1));
+</script>
+</body>
+</html>
