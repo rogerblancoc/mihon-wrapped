@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- connect-src 'none': the browser itself stops this page from sending data anywhere. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="Turn a Mihon backup into a yearly reading recap, entirely in your browser.">
+<title>Mihon wrapped</title>
+<style>
+:root{--bg:#fcfcfb;--ink:#1a1a19;--mute:#62615c;--line:#dddcd6;--bar:#2a78d6;--pop:#fff;--err:#b3261e}
+@media(prefers-color-scheme:dark){:root{--bg:#1a1a19;--ink:#f4f3ef;--mute:#aaa9a2;--line:#3b3b38;--bar:#3987e5;--pop:#262624;--err:#ff9a90}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:760px;margin:auto;padding:40px 16px 64px}
+h1{font-size:clamp(34px,8vw,56px);line-height:1.05;letter-spacing:-.03em;font-weight:800;margin:0 0 12px}
+h2{font-size:20px;letter-spacing:-.01em;margin:0 0 2px}p{margin:0}
+.m{color:var(--mute);font-size:14px}section{margin-top:40px}section>.m{margin-bottom:12px}
+button,select,.pick{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--mute);border-radius:6px;padding:8px 14px;cursor:pointer}
+.pick{display:inline-block;background:var(--ink);color:var(--bg);font-weight:600;border-color:var(--ink)}
+:focus-visible,input:focus-visible+.pick{outline:3px solid var(--bar);outline-offset:2px}
+#drop{margin:28px 0;padding:36px 20px;border:2px dashed var(--mute);border-radius:10px;text-align:center}
+#drop.over{border-color:var(--bar)}#drop .m{margin-top:12px}
+#file{position:absolute;opacity:0;width:1px;height:1px}
+#err{color:var(--err);margin:16px 0;font-weight:600}
+ol{padding-left:22px;margin:8px 0}li{margin:4px 0}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:28px}.bar button{margin-left:auto}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:20px;margin-top:26px}
+.big{font-size:34px;font-weight:700;letter-spacing:-.02em;line-height:1.2}
+.cols{display:flex;align-items:flex-end;gap:2px;height:178px}
+.c{flex:1;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center}
+.c i{width:100%;max-width:24px;background:var(--bar);border-radius:4px 4px 0 0}
+.c .x{font-size:11px;padding-top:5px;border-top:1px solid var(--line);width:100%;text-align:center;color:var(--mute);min-height:23px}
+.c .v{font-size:12px;font-weight:600;white-space:nowrap;margin-bottom:3px}
+.r{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 12px;font-size:15px;padding:6px 0}
+.r i{grid-column:1/3;height:8px;background:var(--bar);border-radius:0 4px 4px 0}
+.r .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.r .s{font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
+.c:hover i,.r:hover i{opacity:.75}
+.scroll{overflow-x:auto}svg{display:block}svg text{font-size:11px;fill:var(--mute)}
+.l0{fill:var(--line);background:var(--line)}.l1{--p:30%}.l2{--p:52%}.l3{--p:75%}.l4{--p:100%}
+.l1,.l2,.l3,.l4{fill:color-mix(in oklab,var(--bar) var(--p),var(--bg));background:color-mix(in oklab,var(--bar) var(--p),var(--bg))}
+.key{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--mute);margin-top:8px}.key span{display:flex;align-items:center;gap:5px}.key b{width:11px;height:11px;border-radius:2px}
+summary{cursor:pointer}table{border-collapse:collapse;width:100%;margin-top:10px;font-size:14px}
+th,td{text-align:right;padding:5px 6px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}th:first-child,td:first-child{text-align:left}
+#tip{position:fixed;z-index:9;pointer-events:none;background:var(--pop);border:1px solid var(--line);border-radius:6px;padding:5px 8px;font-size:12px;max-width:260px}
+footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px}
+</style>
+</head>
+<body>
+<main>
+<div id="start">
+  <h1>Your year in Mihon</h1>
+  <p>Pick a backup file and get a recap of what you read: hours, top series, streaks and binges.</p>
+  <div id="drop">
+    <input type="file" id="file"><label class="pick" for="file">Choose backup</label>
+    <p class="m">or drop a <b>.tachibk</b> file here. It is read in your browser and never uploaded.</p>
+  </div>
+  <p id="err" role="alert" hidden></p>
+  <h2>Getting the file</h2>
+  <ol>
+    <li>In Mihon, open More, Settings, Data and storage, Create backup.</li>
+    <li>Keep chapters and history ticked. Tick read entries outside your library too, if offered.</li>
+    <li>Leave app and source settings unticked. They aren't needed.</li>
+  </ol>
+  <p style="margin-top:18px"><button id="demo">Try it with made-up data</button></p>
+</div>
+<div id="out" hidden>
+  <div class="bar">
+    <label>Year <select id="year"></select></label>
+    <label>Rank by <select id="by"><option value="h">Time</option><option value="n">Chapters</option></select></label>
+    <button id="again">Use another file</button>
+  </div>
+  <div id="recap"></div>
+</div>
+<footer class="m">Unofficial. Not affiliated with the Mihon project.</footer>
+</main>
+<div id="tip" hidden></div>
+
+<script id="core">
+// ---- Data: backup bytes -> numbers. No DOM in this block, so it can be tested in Node.
+const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const WEEKDAYS = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const FORMATS = new Set(['manga','manhwa','manhua','webtoon','webtoons','long strip','full color','web comic']);
+
+async function gunzip(bytes) {
+  if (bytes[0] !== 0x1f || bytes[1] !== 0x8b) return bytes;
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+// Minimal protobuf reader: returns {fieldNumber: [values]}. Varints are BigInt.
+function decode(b) {
+  const out = {}; let i = 0;
+  const varint = () => {
+    let r = 0n, s = 0n;
+    for (;;) {
+      if (i >= b.length || s > 63n) throw new Error('bad varint');
+      const c = b[i++]; r |= BigInt(c & 127) << s; s += 7n;
+      if (c < 128) return r;
+    }
+  };
+  const take = n => { if (i + n > b.length) throw new Error('truncated'); i += n; return b.subarray(i - n, i); };
+  while (i < b.length) {
+    const key = Number(varint()), type = key & 7, field = key >> 3;
+    if (!field) throw new Error('bad field');
+    let v;
+    if (type === 0) v = varint();
+    else if (type === 2) v = take(Number(varint()));
+    else if (type === 5) v = take(4);
+    else if (type === 1) v = take(8);
+    else throw new Error('bad wire type');
+    (out[field] ||= []).push(v);
+  }
+  return out;
+}
+
+// Field numbers follow Mihon's backup models (Backup, BackupManga, BackupChapter, BackupHistory, BackupSource).
+function parseBackup(bytes) {
+  const utf = new TextDecoder();
+  const str = (m, k) => m[k] ? utf.decode(m[k][0]) : '';
+  const int = (m, k) => m[k] ? Number(m[k][0]) : 0;
+  const root = decode(bytes), sources = {}, reads = [];
+  for (const x of root[101] || []) { const s = decode(x); sources[String(s[2]?.[0] ?? 0n)] = str(s, 1); }
+  for (const x of root[1] || []) {
+    const m = decode(x), title = str(m, 3) || 'Untitled', chapters = {};
+    for (const y of m[16] || []) { const c = decode(y); chapters[str(c, 1)] = { name: str(c, 2), read: int(c, 4) === 1 }; }
+    const genres = [...new Set((m[7] || []).map(g => utf.decode(g).trim()).filter(Boolean))];
+    const source = sources[String(m[1]?.[0] ?? 0n)] || 'Unknown source';
+    for (const y of m[104] || []) {
+      const h = decode(y), t = int(h, 2), c = chapters[str(h, 1)];
+      if (t > 0) reads.push({ t, h: Math.max(0, int(h, 3)) / 3.6e6, title, genres, source, chapter: c?.name || '', done: !!c?.read });
+    }
+  }
+  return reads.sort((a, b) => a.t - b.t);
+}
+
+const yearOf = r => new Date(r.t).getFullYear();
+// Calendar day as a whole number, so streaks are not thrown off by clock changes.
+const dayOf = t => { const d = new Date(t); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5; };
+const dayDate = n => new Date(n * 864e5);
+const dayLabel = n => `${dayDate(n).getUTCDate()} ${MONTHS[dayDate(n).getUTCMonth()]}`;
+
+function summarise(reads, year) {
+  const Y = reads.filter(r => yearOf(r) === year), P = reads.filter(r => yearOf(r) === year - 1);
+  const group = (list, key) => {
+    const m = new Map();
+    for (const r of list) for (const k of [key(r)].flat()) { const e = m.get(k) || { k, n: 0, h: 0 }; e.n++; e.h += r.h; m.set(k, e); }
+    return m;
+  };
+  const hours = l => l.reduce((a, r) => a + r.h, 0);
+  const fill = (m, n) => Array.from({ length: n }, (_, k) => m.get(k) || { k, n: 0, h: 0 });
+  const days = group(Y, r => dayOf(r.t)), dayKeys = [...days.keys()].sort((a, b) => a - b);
+  let streak = { len: 0 }, from = null, prev = null;
+  for (const d of dayKeys) {
+    if (prev === null || d !== prev + 1) from = d;
+    if (d - from + 1 > streak.len) streak = { len: d - from + 1, from, to: d };
+    prev = d;
+  }
+  const earlier = new Set(reads.filter(r => yearOf(r) < year).map(r => r.title));
+  const series = [...group(Y, r => r.title).values()];
+  const binges = new Map();
+  for (const r of Y) { const d = dayOf(r.t), id = d + '|' + r.title, e = binges.get(id) || { d, title: r.title, n: 0, h: 0 }; e.n++; e.h += r.h; binges.set(id, e); }
+  const genres = [...group(Y, r => r.genres).values()].filter(g => !FORMATS.has(g.k.toLowerCase()));
+  return {
+    year, n: Y.length, h: hours(Y), done: Y.filter(r => r.done).length, untimed: Y.filter(r => r.h === 0).length,
+    prev: P.length ? { n: P.length, h: hours(P), days: new Set(P.map(r => dayOf(r.t))).size } : null,
+    series, fresh: earlier.size ? series.filter(s => !earlier.has(s.k)).length : null,
+    days, streak, months: fill(group(Y, r => new Date(r.t).getMonth()), 12), clock: fill(group(Y, r => new Date(r.t).getHours()), 24),
+    weekdays: fill(group(Y, r => new Date(r.t).getDay()), 7),
+    genres: genres.sort((a, b) => b.n - a.n).slice(0, 8), sources: [...group(Y, r => r.source).values()].sort((a, b) => b.n - a.n),
+    binges: [...binges.values()].sort((a, b) => b.n - a.n || b.h - a.h).slice(0, 3), first: Y[0], last: Y[Y.length - 1],
+  };
+}
+
+// Invented library for the demo button.
+function demoReads() {
+  let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  const lib = [['Lanterns Over Kiso', ['Drama','Historical']], ['Ninth Floor Alchemist', ['Action','Fantasy']], ['Salt and Static', ['Sci-fi','Mystery']],
+    ['The Courier of Low Town', ['Adventure','Comedy']], ['Paper Tigers Club', ['Comedy','Slice of Life']], ['Gravekeeper, Resigned', ['Fantasy','Supernatural']]];
+  const out = [], last = new Date().getFullYear() - 1;
+  for (const y of [last - 1, last]) for (let d = 0; d < 365; d++) {
+    if (rnd() < .4) continue;
+    const s = lib[Math.floor(rnd() * rnd() * lib.length)], n = rnd() < .04 ? 25 : 1 + Math.floor(rnd() * 5), hr = rnd() < .7 ? 20 + Math.floor(rnd() * 3) : 8;
+    for (let c = 0; c < n; c++) out.push({ t: +new Date(y, 0, 1 + d, hr, c * 2), h: (2 + rnd() * 6) / 60, title: s[0], genres: s[1], source: 'Example source', chapter: 'Chapter ' + (d + c), done: true });
+  }
+  return out.sort((a, b) => a.t - b.t);
+}
+</script>
+
+<script>
+// ---- Page. Backup text only ever goes in through textContent / setAttribute, never as HTML.
+const $ = id => document.getElementById(id);
+const SVG = 'http://www.w3.org/2000/svg';
+function el(tag, props = {}, ...kids) {
+  const svg = ['svg', 'rect', 'text'].includes(tag), e = svg ? document.createElementNS(SVG, tag) : document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) if (v != null) k === 'style' ? e.style.cssText = v : e.setAttribute(k, v);
+  e.append(...kids.flat().filter(k => k != null)); return e;
+}
+const num = n => n.toLocaleString('en'), hrs = h => h >= 100 ? num(Math.round(h)) + ' h' : h.toFixed(1) + ' h';
+const chap = n => `${num(n)} chapter${n === 1 ? '' : 's'}`, pct = x => Math.round(x * 100) + '%', two = n => String(n).padStart(2, '0');
+
+const section = (title, sub, ...body) => el('section', {}, el('h2', {}, title), sub ? el('p', { class: 'm' }, sub) : null, ...body);
+const tile = (label, value, note) => el('div', {}, el('div', { class: 'm' }, label), el('div', { class: 'big' }, value), el('div', { class: 'm' }, note || ''));
+function rows(items) {
+  const max = Math.max(...items.map(i => i.v)) || 1;
+  return el('div', {}, items.map(i => el('div', { class: 'r', 'data-t': i.tip }, el('span', { class: 'n' }, i.label), el('span', { class: 's' }, i.text), el('i', { style: `width:${i.v / max * 100}%` }))));
+}
+function cols(items) {
+  const max = Math.max(...items.map(i => i.v)) || 1, top = items.findIndex(i => i.v === max);
+  return el('div', { class: 'cols' }, items.map((i, k) => el('div', { class: 'c', 'data-t': i.tip }, el('span', { class: 'v' }, k === top ? i.text : ''), el('i', { style: `height:${i.v / max * 128}px` }), el('span', { class: 'x' }, i.label))));
+}
+function calendar(s) {
+  const start = Date.UTC(s.year, 0, 1) / 864e5, len = Date.UTC(s.year + 1, 0, 1) / 864e5 - start, off = (dayDate(start).getUTCDay() + 6) % 7;
+  const weeks = Math.ceil((len + off) / 7), svg = el('svg', { width: weeks * 14, height: 114, viewBox: `0 0 ${weeks * 14} 114`, role: 'img', 'aria-label': `Chapters per day in ${s.year}` });
+  for (let i = 0; i < len; i++) {
+    const d = start + i, n = s.days.get(d)?.n || 0, x = Math.floor((i + off) / 7) * 14, level = n === 0 ? 0 : n <= 3 ? 1 : n <= 10 ? 2 : n <= 25 ? 3 : 4;
+    if (dayDate(d).getUTCDate() === 1) svg.append(el('text', { x, y: 10 }, MONTHS[dayDate(d).getUTCMonth()].slice(0, 3)));
+    svg.append(el('rect', { class: 'l' + level, x, y: (i + off) % 7 * 14 + 16, width: 12, height: 12, rx: 2, 'data-t': `${dayLabel(d)}: ${n ? chap(n) : 'no reading'}` }));
+  }
+  const key = el('div', { class: 'key' }, 'Chapters a day', ['0', '1–3', '4–10', '11–25', '26+'].map((t, i) => el('span', {}, el('b', { class: 'l' + i }), t)));
+  return [el('div', { class: 'scroll' }, svg), key];
+}
+const table = (head, body) => el('table', {}, el('tr', {}, head.map(h => el('th', {}, h))), body.map(r => el('tr', {}, r.map(c => el('td', {}, c)))));
+
+function render() {
+  const s = summarise(READS, +$('year').value), by = s.h ? $('by').value : 'n', val = e => by === 'h' ? e.h : e.n, text = e => by === 'h' ? hrs(e.h) : num(e.n);
+  const both = e => `${hrs(e.h)}, ${chap(e.n)}`, best = l => l.reduce((a, b) => val(b) > val(a) ? b : a), unit = by === 'h' ? 'Hours read' : 'Chapters read';
+  $('by').disabled = !s.h;
+  const ranked = [...s.series].sort((a, b) => val(b) - val(a)), month = best(s.months), hour = s.clock.reduce((a, b) => b.n > a.n ? b : a), wd = s.weekdays.reduce((a, b) => b.n > a.n ? b : a);
+  const change = s.prev && s.prev.h && s.h ? s.h / s.prev.h - 1 : null;
+  const lead = `${s.h ? `${hrs(s.h)} across ` : ''}${chap(s.n)}` + (change === null || change >= 9 || Math.round(change * 100) === 0 ? '.' : change >= 1 ? `. That's about ${Math.round(change + 1)} times as long as in ${s.year - 1}.` : `. That's ${pct(Math.abs(change))} ${change > 0 ? 'more' : 'less'} time than in ${s.year - 1}.`);
+  const was = f => s.prev ? `${f(s.prev)} in ${s.year - 1}` : '';
+  $('recap').replaceChildren(...[
+    el('h1', {}, `Your ${s.year} in Mihon`), el('p', {}, lead),
+    el('div', { class: 'tiles' },
+      s.h ? tile('Time reading', hrs(s.h), s.prev?.h ? was(p => hrs(p.h)) : '') : null, tile('Chapters', num(s.n), was(p => num(p.n))),
+      tile('Series', num(s.series.length), s.fresh === null ? '' : `${s.fresh} with no earlier history`), tile('Days with reading', num(s.days.size), was(p => num(p.days))),
+      tile('Longest streak', `${s.streak.len} day${s.streak.len === 1 ? '' : 's'}`, s.streak.len > 1 ? `${dayLabel(s.streak.from)} to ${dayLabel(s.streak.to)}` : dayLabel(s.streak.from))),
+    section('Top series', by === 'h' ? 'By time spent reading' : 'By chapters read', rows(ranked.slice(0, 10).map(e => ({ label: e.k, v: val(e), text: s.h ? `${hrs(e.h)} · ${e.n} ch` : chap(e.n), tip: `${e.k}: ${both(e)}` })))),
+    section(`${MONTHS[month.k]} was your biggest month`, unit + ' each month', cols(s.months.map(e => ({ label: MONTHS[e.k].slice(0, 3), v: val(e), text: text(e), tip: `${MONTHS[e.k]}: ${both(e)}` })))),
+    section('Day by day', `${WEEKDAYS[wd.k]} was your busiest day of the week, with ${chap(wd.n)}.`, ...calendar(s)),
+    section('Biggest binges', '', el('ol', {}, s.binges.map(b => el('li', {}, el('b', {}, dayLabel(b.d)), `: ${chap(b.n)} of ${b.title}`)))),
+    section(`Your peak hour starts at ${two(hour.k)}:00`, 'Chapters by hour of day', cols(s.clock.map(e => ({ label: e.k % 3 ? '' : two(e.k), v: e.n, text: num(e.n), tip: `${two(e.k)}:00 to ${two(e.k)}:59: ${chap(e.n)}` })))),
+    s.genres.length ? section('Genres', 'Share of chapters. A series can have several.', rows(s.genres.map(g => ({ label: g.k, v: g.n, text: pct(g.n / s.n), tip: `${g.k}: ${chap(g.n)}` })))) : null,
+    section('Where you read', '', rows(s.sources.slice(0, 6).map(e => ({ label: e.k, v: e.n, text: chap(e.n), tip: `${e.k}: ${both(e)}` })))),
+    section('First and last', '', el('p', {}, `${dayLabel(dayOf(s.first.t))}: ${s.first.title}, ${s.first.chapter}`), el('p', {}, `${dayLabel(dayOf(s.last.t))}: ${s.last.title}, ${s.last.chapter}`)),
+    section('About these numbers', '', el('p', { class: 'm' }, `Mihon keeps only the last time you opened each chapter, so rereads count in the later year and older years look smaller than they were. ${s.untimed ? `${chap(s.untimed)} had no recorded time, so the hours may be low. ` : ''}${s.n - s.done ? `${chap(s.n - s.done)} opened but not marked as read. ` : ''}Dates use this device's time zone.`),
+      el('details', { style: 'margin-top:14px' }, el('summary', {}, 'All figures as tables'), table(['Series', 'Chapters', 'Hours'], ranked.map(e => [e.k, num(e.n), e.h.toFixed(1)])), table(['Month', 'Chapters', 'Hours'], s.months.map(e => [MONTHS[e.k], num(e.n), e.h.toFixed(1)])))),
+  ].filter(Boolean));
+}
+
+let READS = [];
+function open(reads) {
+  READS = reads;
+  const years = [...new Set(reads.map(yearOf))].sort((a, b) => b - a), now = new Date();
+  $('year').replaceChildren(...years.map(y => el('option', { value: y }, String(y))));
+  // Early in a new year, people want the one that just ended.
+  const pick = now.getMonth() < 2 && years.includes(now.getFullYear() - 1) ? now.getFullYear() - 1 : years[0];
+  $('year').value = pick; $('start').hidden = true; $('out').hidden = false; render(); scrollTo(0, 0);
+}
+function fail(msg) { $('err').textContent = msg; $('err').hidden = false; }
+async function load(file) {
+  if (!file) return;
+  $('err').hidden = true;
+  let reads;
+  try { reads = parseBackup(await gunzip(new Uint8Array(await file.arrayBuffer()))); }
+  catch (e) { console.error(e); return fail("That file couldn't be read as a Mihon backup. Pick the .tachibk file Mihon created."); }
+  if (!reads.length) return fail('This backup has no reading history. Create a new one with chapters and history ticked.');
+  open(reads);
+}
+$('file').onchange = e => { load(e.target.files[0]); e.target.value = ''; };
+$('demo').onclick = () => open(demoReads());
+$('again').onclick = () => { READS = []; $('recap').replaceChildren(); $('out').hidden = true; $('start').hidden = false; };
+$('year').onchange = $('by').onchange = render;
+addEventListener('dragover', e => { e.preventDefault(); $('drop').classList.add('over'); });
+addEventListener('dragleave', e => { if (!e.relatedTarget) $('drop').classList.remove('over'); });
+addEventListener('drop', e => { e.preventDefault(); $('drop').classList.remove('over'); if (!$('start').hidden) load(e.dataTransfer.files[0]); });
+addEventListener('pointermove', e => {
+  const t = e.target.closest?.('[data-t]'), T = $('tip'); T.hidden = !t; if (!t) return;
+  T.textContent = t.dataset.t;
+  T.style.left = Math.max(4, Math.min(e.clientX + 12, innerWidth - T.offsetWidth - 4)) + 'px';
+  T.style.top = (e.clientY - T.offsetHeight - 10 < 4 ? e.clientY + 16 : e.clientY - T.offsetHeight - 10) + 'px';
+});
+</script>
+</body>
+</html>
