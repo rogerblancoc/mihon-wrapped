@@ -4,10 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <!-- The browser itself stops this page from connecting to other sites. Covers load in cover.html, which has its own policy. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; frame-src 'self' file:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src 'self' file:; frame-src 'self' file:; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="description" content="Turn a Mihon backup into a yearly reading recap, entirely in your browser.">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#fefbff">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#000000">
 <title>Mihon wrapped</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <style>
 /* Colours are Mihon's default theme: the light scheme, and the dark scheme with pure black on. */
 :root{color-scheme:light dark;--bg:#fefbff;--ink:#1b1b1f;--mute:#44464f;--line:#c5c6d0;--card:#f3edf7;--pill:#e5dfea;--track:#e1dbe6;--pri:#0058ca;--on-pri:#fff;--box:#d9e2ff;--on-box:#001945;--pop:#303034;--on-pop:#f2f0f4;--err:#ba1a1a;--ter:#006e1b;--on-ter:#fff}
