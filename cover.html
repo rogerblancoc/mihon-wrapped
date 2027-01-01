@@ -2,19 +2,32 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<!-- Shows one cover inside index.html. Only this page may load images from other sites, and all it gets is the cover's link. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<!-- Shows one cover inside index.html. Only this page may contact other sites, and all it gets is the cover's link and AniList ID. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https:; connect-src https://graphql.anilist.co; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Cover</title>
 <style>body{margin:0}img{display:block;width:100vw;height:100vh;object-fit:cover}</style>
 </head>
 <body>
 <script>
-const img = new Image(), tell = ok => parent.postMessage(ok ? 'cover-loaded' : 'cover-failed', '*');
-img.alt = '';
-img.onload = () => { document.body.append(img); tell(true); };
-img.onerror = () => tell(false);
-img.src = decodeURIComponent(location.hash.slice(1));
+// The address ends in #link=...&anilist=..., either of which can be empty.
+const given = new URLSearchParams(location.hash.slice(1)), link = given.get('link'), id = Number(given.get('anilist'));
+const show = src => new Promise((ok, no) => {
+  const img = new Image();
+  img.alt = ''; img.onload = () => { document.body.append(img); ok(src); }; img.onerror = () => no(new Error('image')); img.src = src;
+});
+async function fromAniList() {
+  const query = 'query($id:Int){Media(id:$id,type:MANGA){coverImage{extraLarge}}}';
+  const r = await fetch('https://graphql.anilist.co', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ query, variables: { id } }) });
+  if (r.status === 429) throw new Error('busy');
+  return show((await r.json()).data.Media.coverImage.extraLarge);
+}
+async function load() {
+  if (link) try { return await show(link); } catch { /* many sites refuse requests from other pages */ }
+  if (!id) throw new Error(link ? 'no-id' : 'nothing');
+  return fromAniList();
+}
+load().then(src => parent.postMessage({ src }, '*'), e => parent.postMessage({ error: e.message }, '*'));
 </script>
 </body>
 </html>

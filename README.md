@@ -4,7 +4,7 @@ A yearly reading recap made from a [Mihon](https://mihon.app) backup: hours, top
 
 The recap is all in `index.html`, and `cover.html` shows covers. There are no dependencies, no build step and no server. The backup is read in the browser and never uploaded, and the page's content security policy blocks connections to other sites.
 
-Covers are off until you press Show covers. A backup holds links to covers rather than images, so your browser then loads them from the sites listed in the prompt. Those sites see your IP address and which covers you load. Each cover loads in `cover.html`, which is given only that cover's link. Some sites refuse, and those series show a plain card.
+Covers are off until you press Show covers. A backup holds links to covers rather than images, so your browser tries those links first. Many manga sites refuse requests from other pages, so it then asks AniList, if the backup has the series' AniList ID. If neither works, the card says why. The sites contacted see your IP address and which covers you load. Each cover loads in `cover.html`, which is given only that cover's link and AniList ID.
 
 ## Use
 
